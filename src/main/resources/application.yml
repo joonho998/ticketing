@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: ticketing
+
+  datasource:
+    # 로컬에 기존 MySQL(3306)이 있어 컨테이너 MySQL은 기본 3307로 노출
+    # PC별로 다르면 환경변수 DB_PORT로 변경 (docker-compose.yml의 MYSQL_HOST_PORT와 맞출 것)
+    url: jdbc:mysql://localhost:${DB_PORT:3307}/ticketing?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    # WARNING: 로컬 전용 계정. 실제 환경에서는 환경변수/시크릿으로 분리할 것
+    username: ticketing
+    password: ticketing
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    # 스키마 관리 방식(ddl-auto vs Flyway)은 1단계 ERD 확정 시 결정
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  redis:
+    host: localhost
+    port: 6379
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.hibernate.SQL: debug
