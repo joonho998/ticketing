@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ticketing</title>
+    <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+<header>
+    <div class="container">
+        <h1>Ticketing</h1>
+        <span>공연 티켓 예매 플랫폼 · 로컬 개발 환경</span>
+    </div>
+</header>
+
+<main class="container">
+    <section>
+        <div class="toolbar">
+            <h2>시스템 상태</h2>
+            <div class="right">
+                <span class="checked-at" id="checkedAt">확인 중...</span>
+                <button type="button" id="refreshBtn">새로고침</button>
+            </div>
+        </div>
+        <div class="cards">
+            <div class="card">
+                <div class="head"><span class="name">Application</span><span class="badge" id="appBadge">확인 중</span></div>
+                <div class="detail" id="appDetail">Spring Boot</div>
+            </div>
+            <div class="card">
+                <div class="head"><span class="name">MySQL</span><span class="badge" id="dbBadge">확인 중</span></div>
+                <div class="detail" id="dbDetail">-</div>
+            </div>
+            <div class="card">
+                <div class="head"><span class="name">Redis</span><span class="badge" id="redisBadge">확인 중</span></div>
+                <div class="detail" id="redisDetail">-</div>
+            </div>
+        </div>
+        <div class="error" id="errorBox"></div>
+    </section>
+
+    <section>
+        <h2>로드맵</h2>
+        <table>
+            <thead>
+            <tr><th>단계</th><th>내용</th><th>상태</th></tr>
+            </thead>
+            <tbody>
+            <tr><td class="step">1</td><td>예매 + 동시성 제어 (비관적 락 / 낙관적 락 / 조건부 UPDATE / Redis 분산락)</td><td class="state state-current">진행 중</td></tr>
+            <tr><td class="step">2</td><td>결제/정산 (멱등성, 보상 트랜잭션, 정산 배치)</td><td class="state state-planned">예정</td></tr>
+            <tr><td class="step">3</td><td>API Gateway / Rate Limiter</td><td class="state state-planned">예정</td></tr>
+            <tr><td class="step">4</td><td>로그/이벤트 파이프라인 (Kafka / RabbitMQ / Redis Streams 비교)</td><td class="state state-planned">예정</td></tr>
+            <tr><td class="step">5</td><td>슬로우 쿼리 분석기</td><td class="state state-planned">예정</td></tr>
+            <tr><td class="step">6</td><td>LLM 운영 어시스턴트</td><td class="state state-planned">예정</td></tr>
+            <tr><td class="step">-</td><td>Java 8 → 17, Spring Boot 2.7 → 3.x 마이그레이션</td><td class="state state-planned">예정</td></tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<footer>
+    상태 정보 출처: <code>/actuator/health</code>
+</footer>
+
+<script src="/js/system-status.js"></script>
+</body>
+</html>

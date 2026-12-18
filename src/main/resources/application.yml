@@ -27,6 +27,16 @@ spring:
 server:
   port: 8080
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health   # health만 공개
+  endpoint:
+    health:
+      # WARNING: DB/Redis 상세 상태를 누구에게나 노출. 로컬 전용 설정이며 3단계(Gateway)에서 접근 제한 예정
+      show-details: always
+
 logging:
   level:
     org.hibernate.SQL: debug

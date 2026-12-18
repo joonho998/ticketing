@@ -23,7 +23,7 @@
 **결과**
 - Maven Wrapper(Maven 3.8.7 고정) 생성, `mvnw.cmd -DskipTests compile` 성공
 - 미완료: Docker Desktop이 꺼져 있어 컨테이너 실행, DB 연결, `contextLoads` 테스트는 아직 확인하지 못함
-- 커밋: 없음 (요청 시 진행)
+- 커밋: `7f8aa4c` (Initial project skeleton, 아래 항목과 함께 반영)
 
 **반영 파일**
 - `pom.xml`
@@ -61,7 +61,7 @@
 - MySQL 8.0.46 (utf8mb4 / utf8mb4_unicode_ci / KST), Redis 7 정상 기동
 - `mvnw.cmd test` 성공: `HikariPool-1 - Start completed`, Tests run: 1, Failures: 0
 - 미확인: 볼륨 초기화 상태에서 healthcheck 수정이 오판을 막는지 재현 검증은 하지 않음
-- 커밋: 없음 (요청 시 진행)
+- 커밋: `7f8aa4c` (Initial project skeleton, 아래 항목과 함께 반영)
 
 **반영 파일**
 - `.gitattributes` (신규)
@@ -69,4 +69,95 @@
 - `src/main/resources/application.yml` (DB 포트 `${DB_PORT:3307}`)
 - `docker-compose.yml` (호스트 포트 `${MYSQL_HOST_PORT:-3307}`, healthcheck TCP 변경)
 - `docs/troubleshooting/001-mysql-healthcheck-false-positive.md` (신규)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-17 GitHub 저장소 연동
+
+**요청**
+- 저장소를 GitHub(`https://github.com/joonho998/ticketing`)로 관리
+
+**검토**
+- PC 전역 Git 작성자가 회사 이메일로 설정되어 있음 → 이 저장소에만 개인 계정을 로컬 설정 (`--global` 미사용, 회사 저장소 영향 없음)
+- 작성자 이메일: 공개 시 이메일 노출을 피하기 위해 GitHub noreply 주소 사용 (계정 ID는 GitHub 공개 API로 확인)
+- 브랜치 전략: `main`에는 골격 커밋만 두고, 이후 단계별 작업은 `feature/*` 브랜치 + PR로 merge
+- 인증: Git Credential Manager 사용. Claude 실행 환경은 로그인 창을 띄울 수 없어 최초 1회 push는 사용자가 직접 수행
+
+**결과**
+- 작성자: `joonho998 <75484261+joonho998@users.noreply.github.com>` (저장소 로컬 설정)
+- 기본 브랜치 `main`, 원격 `origin` = `https://github.com/joonho998/ticketing.git`
+- 첫 커밋 `7f8aa4c` 생성
+- 최초 push 완료 (사용자가 직접 수행, 브라우저 인증). `git ls-remote`로 원격 `main` = `7f8aa4c` 확인
+
+**반영 파일**
+- `.git/config` (저장소 로컬 설정, 저장소에 포함되지 않음)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-17 첫 화면 (시스템 상태 페이지)
+
+**요청**
+- 브라우저로 확인할 수 있는 화면 하나 만들기
+
+**검토**
+- 방식 비교: 정적 HTML만 / 정적 HTML + Actuator / Thymeleaf → 정적 HTML + Actuator 선택
+  - Actuator는 표준 상태 확인 기능이라 Java 코드 추가가 필요 없고, 4단계 모니터링(Prometheus)에서 재사용 가능
+  - Thymeleaf는 현재 불필요 (이후 화면도 JS로 API 호출하는 방식 예정)
+- 노출 범위: `health` 엔드포인트만 공개. `show-details: always`는 DB/Redis 상세를 노출하므로 로컬 전용이며 3단계 Gateway에서 접근 제한 예정
+- 구성 요소 하나라도 DOWN이면 `/actuator/health`가 HTTP 503을 반환하지만 본문 JSON은 같으므로, 화면에서는 상태 코드와 무관하게 본문을 파싱하도록 작성
+- 브랜치: `feature/welcome-page`
+
+**결과**
+- `GET /actuator/health` → 200, `status: UP`, `db: UP (MySQL)`, `redis: UP (7.4.12)`
+- `GET /` → 200 `text/html` (index.html 제공)
+- `mvnw.cmd test` 성공 (Tests run: 1, Failures: 0)
+- 브라우저 화면 확인은 사용자 확인 대기
+
+**반영 파일**
+- `pom.xml` (`spring-boot-starter-actuator` 추가)
+- `src/main/resources/application.yml` (`management.*` 설정 추가)
+- `src/main/resources/static/index.html` (신규)
+- `docs/project_report.md`
+
+### 후속: 인라인 스크립트 분리
+
+**요청**
+- HTML 안에 스크립트를 두지 말고 별도 JS 파일로 분리
+
+**검토**
+- 코드 내용은 변경 없이 이동만 함. 로드 위치(`</body>` 직전)를 유지해 DOM 생성 이후 실행되는 조건도 동일
+- 파일명은 기능 기준으로 `system-status.js` (이후 화면별 JS 파일 추가 예정)
+
+**결과**
+- `GET /` 응답에 인라인 `<script>` 없음, `<script src="/js/system-status.js">` 확인
+- `GET /js/system-status.js` → 200 `application/javascript`
+
+**반영 파일**
+- `src/main/resources/static/js/system-status.js` (신규)
+- `src/main/resources/static/index.html` (인라인 스크립트 제거)
+
+---
+
+## 2026-12-18 인라인 CSS 분리 및 애플리케이션 중단 확인
+
+**요청**
+- CSS도 HTML에서 분리
+- `http://localhost:8080` 접속 불가 확인
+
+**검토**
+- 애플리케이션 중단 원인: Claude Code가 백그라운드로 실행한 `spring-boot:run`이 PC 메모리 부족으로 정리(종료)됨. 앱 자체 오류 아님
+  - 확인 시점 여유 메모리 1.4GB / 15.7GB (IntelliJ 약 3GB, Oracle, Chrome 등 사용 중)
+  - MySQL/Redis 컨테이너는 영향 없음 (healthy 유지)
+  - 4단계에서 큐/모니터링 컨테이너 추가 시 메모리 부족 가능성이 커지므로 재점검 필요
+- CSS: 스타일 내용 변경 없이 이동만 함. 레이아웃/카드/배지 등 이후 화면과 공유할 스타일이라 `main.css`로 명명
+
+**결과**
+- `index.html`의 `<style>` 블록 제거, `<link rel="stylesheet" href="/css/main.css">`로 교체
+- 화면 확인은 애플리케이션 재기동 후 진행 필요
+
+**반영 파일**
+- `src/main/resources/static/css/main.css` (신규)
+- `src/main/resources/static/index.html` (인라인 CSS 제거)
 - `docs/project_report.md`
