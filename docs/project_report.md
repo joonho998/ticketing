@@ -190,7 +190,8 @@
 - `mvnw.cmd test` 성공: Tests run: 4, Failures: 0 (좌석 목록 조회, 없는 회차 404, 잘못된 ID 400, 컨텍스트 로딩)
 - Flyway가 `ticketing_test`에 V1(스키마), V1.1(시드) 적용 확인. 마이그레이션 실행 시간 약 13초 (이 PC의 Docker 디스크 I/O가 느린 것으로 추정)
 - 개발 DB(`ticketing`)는 애플리케이션을 재기동할 때 Flyway가 자동 적용
-- 커밋: 사용자 검토 후 진행 예정
+- 2026-12-21 사용자가 브라우저에서 `/performances/1/seats` JSON 응답 확인
+- 커밋: `06452d9` (`feature/stage1-schema`), PR 생략하고 `main`에 fast-forward merge 후 push (`1e5b594..06452d9`)
 
 **반영 파일**
 - `pom.xml` (flyway-core, flyway-mysql)
@@ -232,4 +233,58 @@
 
 **반영 파일**
 - 없음 (인프라 재기동만 수행)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-21 좌석 배치도 화면
+
+**요청**
+- 좌석 조회 API가 JSON으로만 나오니 화면으로 보여 주기
+
+**검토**
+- 서버 변경 없이 정적 화면만 추가 (첫 화면과 같은 구조: HTML + 별도 JS/CSS, API를 fetch로 호출)
+- 좌석 번호(`A-3`)의 열 문자로 줄 단위 배치, 응답 순서(id 오름차순) 유지
+- 등급별 색상(VIP/R/S), AVAILABLE이 아닌 좌석은 비활성. 범례의 등급/가격은 응답 데이터에서 구성 (화면에 가격 하드코딩 안 함)
+- 회차는 `?performanceId=` 파라미터, 양의 정수가 아니면 1로 대체
+- 오류 표시: 서버 공통 오류 응답(`{code, message}`)의 message만 그대로 노출, 네트워크 실패나 JSON이 아닌 응답은 안내 문구로 대체 (작성 중 브라우저 내부 메시지가 노출되는 문제를 발견해 수정)
+- 데이터는 `textContent`/`createElement`로만 출력 (XSS 방지)
+- "선점하기" 버튼은 비활성. 좌석 선점 API 작업에서 연결
+- 브랜치: `feature/stage1-seat-page`
+
+**결과**
+- `/`, `/seats.html`, `/js/seats.js`, `/css/seats.css`, `/css/main.css`, `/performances/1/seats` 모두 200 확인
+- 첫 화면에 좌석 배치도 링크 추가 확인
+- `node --check`로 JS 문법 검사 통과
+- 브라우저 렌더링은 사용자 확인 대기
+
+**반영 파일**
+- `src/main/resources/static/seats.html` (신규)
+- `src/main/resources/static/js/seats.js` (신규)
+- `src/main/resources/static/css/seats.css` (신규)
+- `src/main/resources/static/index.html` (화면 링크 섹션 추가)
+- `src/main/resources/static/css/main.css` (링크 목록 스타일 추가)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-21 1단계 예매 흐름 설계 확정 (최대 4석, 선점, 랜덤)
+
+**요청**
+- 한 번에 최대 4석 예매, 랜덤 좌석 예매 추가
+- 예매 버튼을 누르면 다음 화면에서 좌석이 "찜"(선점)되고, 다른 사용자에게는 이미 예매된 자리처럼 보이게
+
+**검토**
+- 여러 좌석은 한 트랜잭션에서 전부 성공 또는 전부 실패. 좌석 id 오름차순으로 잠가 교착 방지. 조건부 UPDATE 방식은 영향받은 행 수가 요청 좌석 수와 같은지 확인해야 함
+- 한 예약에 좌석 여러 개가 묶이므로 `reservation` + `reservation_seat` 구조로 V2 마이그레이션 필요 (적용된 V1은 수정하지 않음)
+- 랜덤 예매는 `FOR UPDATE SKIP LOCKED` 실험 대상. `ORDER BY RAND() ... FOR UPDATE`는 스캔한 행을 모두 잠글 수 있음 (가설, 실험으로 확인 예정)
+- 선점 흐름: AVAILABLE → HELD(만료 시각) → 결제 → RESERVED, 취소/만료 시 AVAILABLE. 현재 좌석 화면은 AVAILABLE이 아닌 좌석을 이미 비활성 처리하므로 선점 즉시 다른 사용자에게 회색으로 보임 (새로고침 기준)
+
+**결과 (사용자 결정: 권장안 전부 채택)**
+- 선점 유지 5분(설정값), 만료는 스케줄러로 정리, 다른 사용자 화면은 새로고침으로 시작(polling은 이후)
+- 일부 좌석만 가능하면 전체 실패, 랜덤은 등급 선택 후 랜덤, 회차별 사용자 누적 한도는 이후 단계
+- `CLAUDE.md`의 "요청당 좌석 1개" 결정을 위 내용으로 갱신
+
+**반영 파일**
+- `CLAUDE.md`
 - `docs/project_report.md`

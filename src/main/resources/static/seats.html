@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>좌석 배치도 - Ticketing</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/seats.css">
+</head>
+<body>
+<header>
+    <div class="container">
+        <h1><a href="/" class="home-link">Ticketing</a></h1>
+        <span>좌석 배치도</span>
+    </div>
+</header>
+
+<main class="container">
+    <section>
+        <div class="toolbar">
+            <div>
+                <h2 id="concertTitle">불러오는 중...</h2>
+                <div class="performance-meta" id="performanceMeta"></div>
+            </div>
+            <div class="right">
+                <span class="remaining" id="remaining"></span>
+                <button type="button" id="refreshBtn">새로고침</button>
+            </div>
+        </div>
+        <div class="error" id="errorBox"></div>
+    </section>
+
+    <section class="seat-map-section">
+        <div class="stage">STAGE</div>
+        <div class="seat-map" id="seatMap"></div>
+        <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="selection" id="selection">
+        <div class="selection-info">
+            <span class="selection-label">선택한 좌석</span>
+            <strong id="selectedSeat">없음</strong>
+        </div>
+        <div class="selection-action">
+            <!-- 좌석 선점 API는 다음 작업에서 연결 -->
+            <button type="button" id="holdBtn" disabled>선점하기</button>
+            <span class="selection-note">좌석 선점 기능은 다음 작업에서 연결됩니다.</span>
+        </div>
+    </section>
+</main>
+
+<footer>
+    좌석 정보 출처: <code id="apiPath">/performances/{id}/seats</code>
+</footer>
+
+<script src="/js/seats.js"></script>
+</body>
+</html>

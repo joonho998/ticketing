@@ -1,0 +1,111 @@
+/* 좌석 배치도 화면 전용 스타일. 공통 스타일은 main.css */
+:root {
+    --vip: #7c3aed;
+    --vip-bg: #ede9fe;
+    --r: #2563eb;
+    --r-bg: #dbeafe;
+    --s: #059669;
+    --s-bg: #d1fae5;
+    --unavailable: #9ca3af;
+    --unavailable-bg: #e5e7eb;
+}
+
+.home-link { color: inherit; }
+.home-link:hover { text-decoration: none; }
+
+.performance-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.remaining { font-size: 14px; font-weight: 600; }
+
+.seat-map-section {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 24px 16px;
+    overflow-x: auto;
+}
+
+.stage {
+    max-width: 420px;
+    margin: 0 auto 24px;
+    padding: 8px 0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    color: var(--muted);
+    background: #f3f4f6;
+    border-radius: 6px;
+}
+
+.seat-map { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+.seat-row { display: flex; align-items: center; gap: 6px; }
+.seat-row .row-label {
+    width: 20px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* main.css의 공통 button 스타일을 좌석용으로 덮어씀 */
+.seat {
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 6px 6px 3px 3px;
+    border: 1px solid transparent;
+}
+.seat.grade-VIP { background: var(--vip-bg); color: var(--vip); border-color: var(--vip-bg); }
+.seat.grade-R { background: var(--r-bg); color: var(--r); border-color: var(--r-bg); }
+.seat.grade-S { background: var(--s-bg); color: var(--s); border-color: var(--s-bg); }
+.seat.grade-VIP:hover { border-color: var(--vip); color: var(--vip); }
+.seat.grade-R:hover { border-color: var(--r); color: var(--r); }
+.seat.grade-S:hover { border-color: var(--s); color: var(--s); }
+
+.seat.selected.grade-VIP { background: var(--vip); color: #fff; }
+.seat.selected.grade-R { background: var(--r); color: #fff; }
+.seat.selected.grade-S { background: var(--s); color: #fff; }
+
+.seat:disabled,
+.seat:disabled:hover {
+    background: var(--unavailable-bg);
+    color: var(--unavailable);
+    border-color: var(--unavailable-bg);
+    cursor: not-allowed;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 20px;
+    font-size: 13px;
+    color: var(--muted);
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.legend-swatch.grade-VIP { background: var(--vip-bg); border: 1px solid var(--vip); }
+.legend-swatch.grade-R { background: var(--r-bg); border: 1px solid var(--r); }
+.legend-swatch.grade-S { background: var(--s-bg); border: 1px solid var(--s); }
+.legend-swatch.unavailable { background: var(--unavailable-bg); border: 1px solid var(--unavailable); }
+
+.selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+.selection-label { color: var(--muted); font-size: 13px; margin-right: 8px; }
+.selection-action { display: flex; align-items: center; gap: 10px; }
+.selection-note { color: var(--muted); font-size: 12px; }
+#holdBtn:disabled { color: var(--unavailable); cursor: not-allowed; border-color: var(--line); }

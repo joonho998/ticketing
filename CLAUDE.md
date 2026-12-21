@@ -22,7 +22,8 @@
 - Java 8 호환이 확인되지 않은 라이브러리 최신 버전은 사용하지 않는다 (예: kafka-clients 4.x는 Java 8 미지원)
 - 스키마: Flyway 관리 (`db/migration` 스키마, `db/seed` 로컬 시드), JPA `ddl-auto: validate`
 - 테스트: `test` 프로필 + 같은 MySQL 컨테이너의 `ticketing_test` DB (Testcontainers 미사용: 이 PC에서 MySQL 초기화가 매우 느림)
-- 1단계 동시성: 요청당 좌석 1개. `Seat.version` 컬럼은 있으나 `@Version` 매핑은 낙관적 락 단계에서 설계 (기준선 실험 보호)
+- 1단계 예매 흐름: 요청당 좌석 1~4개, 전부 성공 또는 전부 실패. 좌석 배치도 → 선점(HELD, 5분, 설정값) → 결제(2단계 전까지 가짜 결제) → 확정(RESERVED). 취소/만료 시 AVAILABLE. 만료는 스케줄러로 정리, 다른 사용자 화면은 새로고침으로 반영(polling은 이후). 랜덤 예매는 등급 선택 후 랜덤. 회차별 사용자 누적 한도는 이후 단계
+- 1단계 동시성: 여러 좌석은 좌석 id 오름차순으로 잠가 교착 방지. `Seat.version` 컬럼은 있으나 `@Version` 매핑은 낙관적 락 단계에서 설계 (기준선 실험 보호)
 - 화면: `static/` 아래 정적 HTML + 별도 JS(`static/js/`), CSS(`static/css/`) 파일. HTML 안에 인라인 스크립트/스타일 금지
 - Git: 기능 브랜치 작업. 사용자가 PR을 생략하면 `main`에 fast-forward merge 후 push
 
