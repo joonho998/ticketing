@@ -155,9 +155,81 @@
 
 **결과**
 - `index.html`의 `<style>` 블록 제거, `<link rel="stylesheet" href="/css/main.css">`로 교체
-- 화면 확인은 애플리케이션 재기동 후 진행 필요
+- 사용자가 IntelliJ에서 직접 기동 후 브라우저 화면 정상 확인
+- 커밋: `1e5b594` (첫 화면 + 스크립트/CSS 분리 + 이전 작업 기록), `feature/welcome-page` 브랜치 push 완료
+- 사용자 요청으로 PR 생략: `main`에 fast-forward merge 후 push (`7f8aa4c..1e5b594`)
 
 **반영 파일**
 - `src/main/resources/static/css/main.css` (신규)
 - `src/main/resources/static/index.html` (인라인 CSS 제거)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-18 1단계 PR 1: 스키마, 엔티티, 좌석 조회 API
+
+**요청**
+- PR 생략하고 바로 1단계 개발 진행
+
+**검토**
+- 미결정 사항은 권장안으로 진행: 요청당 좌석 1개, 테스트 DB는 같은 컨테이너의 `ticketing_test`. 조건부 UPDATE 추가 여부, Redis 락 구현 방식, 역할 분담은 PR 2 이후 결정
+- 스키마 관리: Flyway 8.5.13 (Boot 2.7 관리 버전). MySQL 지원이 `flyway-mysql`로 분리되어 있어 함께 추가. `ddl-auto: validate`로 엔티티-테이블 불일치를 기동 시점에 검출
+- 시드 데이터는 `db/seed`로 분리 (운영 프로필에서 제외 가능하도록). 공연 1, 회차 1, 좌석 100 (A~J열 x 10, VIP/R/S)
+- 테스트 DB: MySQL 초기화 스크립트(`/docker-entrypoint-initdb.d`)는 빈 볼륨에서만 실행되므로, 이 PC의 기존 볼륨에는 수동 생성하고 새 환경용 스크립트를 별도로 추가
+- 설계 판단
+  - `Seat.version` 컬럼은 만들되 `@Version`은 매핑하지 않음. 매핑하면 모든 수정 경로에 낙관적 락이 자동 적용되어 "제어 없음" 기준선 실험이 성립하지 않음. PR 4에서 설계
+  - 연관관계는 모두 LAZY. 회차+공연은 fetch join으로 1쿼리, 좌석 목록은 FK 컬럼 조건으로 조인 없이 1쿼리 (총 2쿼리, 로그로 확인)
+  - 엔티티는 `@Setter`/`@Data` 미사용, 기본 생성자 protected. 응답은 DTO로 변환 (엔티티 직접 노출 금지)
+  - 오류 응답 공통화: `ErrorCode` enum + `BusinessException` + `@RestControllerAdvice`
+  - JPA Auditing은 별도 설정 클래스(`JpaConfig`)에 둠 (슬라이스 테스트 기동 실패 방지)
+- 주의 사항 (기록)
+  - 벌크 UPDATE(JPQL/네이티브)는 Auditing을 거치지 않아 `updated_at`이 갱신되지 않음 → PR 5(조건부 UPDATE)에서 쿼리에 직접 포함 필요
+  - FK 제약이 있으면 InnoDB는 자식 행 INSERT 시 부모 행에 공유 락을 건다. 예매 INSERT와 좌석 락이 상호작용할 수 있어 동시성 실험에서 관찰 대상
+
+**결과**
+- `mvnw.cmd test` 성공: Tests run: 4, Failures: 0 (좌석 목록 조회, 없는 회차 404, 잘못된 ID 400, 컨텍스트 로딩)
+- Flyway가 `ticketing_test`에 V1(스키마), V1.1(시드) 적용 확인. 마이그레이션 실행 시간 약 13초 (이 PC의 Docker 디스크 I/O가 느린 것으로 추정)
+- 개발 DB(`ticketing`)는 애플리케이션을 재기동할 때 Flyway가 자동 적용
+- 커밋: 사용자 검토 후 진행 예정
+
+**반영 파일**
+- `pom.xml` (flyway-core, flyway-mysql)
+- `src/main/resources/application.yml` (flyway.locations, ddl-auto: validate)
+- `src/main/resources/db/migration/V1__init_schema.sql` (신규)
+- `src/main/resources/db/seed/V1_1__seed_local_data.sql` (신규)
+- `src/main/java/ticketing/common/config/JpaConfig.java` (신규)
+- `src/main/java/ticketing/common/domain/BaseTimeEntity.java` (신규)
+- `src/main/java/ticketing/common/exception/{ErrorCode, BusinessException, ErrorResponse, GlobalExceptionHandler}.java` (신규)
+- `src/main/java/ticketing/concert/domain/{Concert, Performance}.java` (신규)
+- `src/main/java/ticketing/concert/repository/PerformanceRepository.java` (신규)
+- `src/main/java/ticketing/seat/domain/{Seat, SeatGrade, SeatStatus}.java` (신규)
+- `src/main/java/ticketing/seat/repository/SeatRepository.java` (신규)
+- `src/main/java/ticketing/seat/service/SeatQueryService.java` (신규)
+- `src/main/java/ticketing/seat/dto/PerformanceSeatsResponse.java` (신규)
+- `src/main/java/ticketing/seat/controller/SeatController.java` (신규)
+- `src/test/resources/application-test.yml` (신규)
+- `src/test/java/ticketing/TicketingApplicationTests.java` (`@ActiveProfiles("test")` 추가)
+- `src/test/java/ticketing/seat/controller/SeatControllerTest.java` (신규)
+- `docker-compose.yml` (초기화 스크립트 마운트), `docker/mysql/init/01-create-test-db.sql` (신규)
+- `README.md`, `CLAUDE.md`, `docs/project_report.md`
+
+---
+
+## 2026-12-21 애플리케이션 기동 실패 (MySQL Connection refused)
+
+**요청**
+- Docker Desktop을 켰는데 IntelliJ에서 애플리케이션 기동 시 `CommunicationsException: Communications link failure` / `ConnectException: Connection refused`
+
+**검토 (디버깅)**
+- `Connection refused`는 대상 포트(3307)에 수신 중인 프로세스가 없다는 의미 → 컨테이너 상태부터 확인
+- `docker ps -a`: `ticketing-mysql`, `ticketing-redis` 모두 `Exited (255)`. 255는 PC 재부팅/절전 등으로 Docker가 비정상 종료될 때 주로 나타남 (추정)
+- 컨테이너 재시작 정책이 `no`라서 Docker Desktop을 다시 켜도 컨테이너가 자동 기동되지 않음 → 근본 원인
+- 부수 발견: 스택 트레이스에 `java.base/` 모듈 프레임이 있어 IntelliJ 실행 JDK가 8이 아닌 9 이상(17 추정)으로 확인됨. 연결 실패 원인은 아니지만 프로젝트 기준(JDK 8)과 불일치
+
+**결과**
+- `docker compose up -d`로 재기동 (초기화 스크립트 마운트 추가로 MySQL 컨테이너 재생성, 볼륨 데이터 유지). MySQL/Redis healthy, `ticketing`, `ticketing_test` DB 유지 확인
+- 제안(미반영): Compose에 `restart: unless-stopped` 추가, IntelliJ 실행 JDK를 8로 변경
+
+**반영 파일**
+- 없음 (인프라 재기동만 수행)
 - `docs/project_report.md`

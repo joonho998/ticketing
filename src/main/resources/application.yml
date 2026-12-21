@@ -11,10 +11,15 @@ spring:
     password: ticketing
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  # 스키마는 Flyway가 관리 (db/migration: 스키마, db/seed: 로컬 테스트 데이터)
+  # WARNING: db/seed는 로컬 전용. 운영 프로필을 만들 때는 locations에서 제외할 것
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+
   jpa:
-    # 스키마 관리 방식(ddl-auto vs Flyway)은 1단계 ERD 확정 시 결정
+    # 엔티티와 테이블 구조가 다르면 기동 실패 (Hibernate가 스키마를 바꾸지 않음)
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:

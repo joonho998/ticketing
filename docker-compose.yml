@@ -18,6 +18,8 @@ services:
       - --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql-data:/var/lib/mysql
+      # 최초 초기화 시 테스트 DB(ticketing_test) 생성
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # 127.0.0.1(TCP)로 확인: localhost(소켓)로 하면 초기화 중인 임시 서버(port 0)에도 응답해 healthy로 오판함
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]

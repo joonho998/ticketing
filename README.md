@@ -30,9 +30,28 @@
 # 1. 인프라 실행 (MySQL: localhost:3307, Redis: localhost:6379)
 docker compose up -d
 
-# 2. 애플리케이션 실행
+# 2. 애플리케이션 실행 (Flyway가 스키마와 로컬 시드 데이터를 자동 적용)
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+
+# 3. 테스트 (테스트 DB ticketing_test 사용)
+./mvnw test
 ```
+
+### 테스트 DB
+
+`ticketing_test`는 MySQL 컨테이너를 **처음 초기화할 때** `docker/mysql/init/`의 스크립트로 자동 생성된다.
+이미 초기화된 볼륨을 쓰고 있다면 아래 명령으로 한 번만 직접 생성한다.
+
+```bash
+docker exec ticketing-mysql mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS ticketing_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ticketing_test.* TO 'ticketing'@'%'; FLUSH PRIVILEGES;"
+```
+
+## API
+
+| 메서드 | 경로 | 설명 |
+|--------|------|------|
+| GET | `/performances/{id}/seats` | 회차의 좌석 목록과 상태 |
+| GET | `/actuator/health` | 애플리케이션, MySQL, Redis 상태 |
 
 ## 문서
 
