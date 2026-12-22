@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>결제 대기 - Ticketing</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/reservation.css">
+</head>
+<body>
+<header>
+    <div class="container">
+        <h1><a href="/" class="home-link">Ticketing</a></h1>
+        <span>결제 · <span id="userBadge"></span></span>
+    </div>
+</header>
+
+<main class="container narrow">
+    <section class="checkout">
+        <div class="checkout-head">
+            <div>
+                <h2 id="title">불러오는 중...</h2>
+                <div class="reservation-meta" id="reservationMeta"></div>
+            </div>
+            <span class="badge" id="statusBadge"></span>
+        </div>
+
+        <div class="countdown" id="countdownBox">
+            <span class="countdown-label">남은 결제 시간</span>
+            <strong class="countdown-time" id="countdown">--:--</strong>
+        </div>
+
+        <table>
+            <thead>
+            <tr><th>좌석</th><th>등급</th><th class="price">가격</th></tr>
+            </thead>
+            <tbody id="seatRows"></tbody>
+            <tfoot>
+            <tr><td colspan="2">총액</td><td class="price" id="totalPrice"></td></tr>
+            </tfoot>
+        </table>
+
+        <div class="error" id="errorBox"></div>
+        <div class="message" id="messageBox"></div>
+
+        <div class="checkout-actions" id="actions">
+            <!-- 선점을 취소하고 좌석 배치도로 돌아감 -->
+            <button type="button" id="reselectBtn" class="left" disabled>좌석 다시 선택</button>
+            <button type="button" id="cancelBtn" disabled>취소</button>
+            <!-- 2단계(결제) 전까지는 누르면 바로 확정되는 가짜 결제 -->
+            <button type="button" id="confirmBtn" class="primary" disabled>결제하기</button>
+        </div>
+        <p class="note">결제는 2단계에서 구현합니다. 지금은 [결제하기]를 누르면 바로 예매가 확정됩니다.</p>
+
+        <a id="backLink" href="/seats.html">좌석 배치도로 돌아가기</a>
+    </section>
+</main>
+
+<script src="/js/api.js"></script>
+<script src="/js/reservation.js"></script>
+</body>
+</html>

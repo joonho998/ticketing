@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import ticketing.reservation.dto.HoldRequest;
-import ticketing.reservation.dto.HoldResponse;
+import ticketing.reservation.dto.ReservationResponse;
 import ticketing.reservation.service.SeatHoldService;
 
 import javax.validation.Valid;
@@ -27,10 +27,10 @@ public class SeatHoldController {
      *          3단계(Gateway/인증)에서 인증 정보로 대체해야 한다.
      */
     @PostMapping("/performances/{performanceId}/holds")
-    public ResponseEntity<HoldResponse> hold(@PathVariable Long performanceId,
-                                             @RequestHeader("X-User-Id") Long userId,
-                                             @Valid @RequestBody HoldRequest request) {
-        HoldResponse response = seatHoldService.hold(performanceId, userId, request.getSeatIds());
+    public ResponseEntity<ReservationResponse> hold(@PathVariable Long performanceId,
+                                                    @RequestHeader("X-User-Id") Long userId,
+                                                    @Valid @RequestBody HoldRequest request) {
+        ReservationResponse response = seatHoldService.hold(performanceId, userId, request.getSeatIds());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

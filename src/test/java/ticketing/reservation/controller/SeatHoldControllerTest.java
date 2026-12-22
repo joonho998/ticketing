@@ -1,5 +1,6 @@
 package ticketing.reservation.controller;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +15,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import ticketing.support.HoldDataCleaner;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.both;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,10 +47,22 @@ class SeatHoldControllerTest {
     }
 
     private ResultActions hold(String body) throws Exception {
+        return holdAs(1L, body);
+    }
+
+    private ResultActions holdAs(long userId, String body) throws Exception {
         return mockMvc.perform(post("/performances/1/holds")
-                .header("X-User-Id", "1")
+                .header("X-User-Id", String.valueOf(userId))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    private String seatStatus(long seatId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM seat WHERE id = ?", String.class, seatId);
+    }
+
+    private String reservationStatus(long id) {
+        return jdbcTemplate.queryForObject("SELECT status FROM reservation WHERE id = ?", String.class, id);
     }
 
     @Test
@@ -57,6 +74,8 @@ class SeatHoldControllerTest {
                 .andExpect(jsonPath("$.status").value("HELD"))
                 .andExpect(jsonPath("$.totalPrice").value(270000))
                 .andExpect(jsonPath("$.expiresAt").value(notNullValue()))
+                .andExpect(jsonPath("$.performanceId").value(1))
+                .andExpect(jsonPath("$.remainingSeconds").value(both(greaterThan(290)).and(lessThanOrEqualTo(300))))
                 .andExpect(jsonPath("$.seats.length()").value(2))
                 .andExpect(jsonPath("$.seats[0].seatId").value(1))   // id 오름차순
                 .andExpect(jsonPath("$.seats[1].seatId").value(21));
@@ -68,11 +87,11 @@ class SeatHoldControllerTest {
     }
 
     @Test
-    @DisplayName("이미 선점된 좌석을 선점하면 409를 반환한다")
+    @DisplayName("다른 사용자가 선점한 좌석을 선점하면 409를 반환한다")
     void hold_alreadyHeld() throws Exception {
-        hold("{\"seatIds\":[1]}").andExpect(status().isCreated());
+        holdAs(1L, "{\"seatIds\":[1]}").andExpect(status().isCreated());
 
-        hold("{\"seatIds\":[1]}")
+        holdAs(2L, "{\"seatIds\":[1]}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SEAT_NOT_AVAILABLE"));
     }
@@ -80,9 +99,9 @@ class SeatHoldControllerTest {
     @Test
     @DisplayName("좌석 중 하나라도 선점할 수 없으면 전부 실패한다 (나머지 좌석도 AVAILABLE 유지)")
     void hold_allOrNothing() throws Exception {
-        hold("{\"seatIds\":[3]}").andExpect(status().isCreated());
+        holdAs(1L, "{\"seatIds\":[3]}").andExpect(status().isCreated());
 
-        hold("{\"seatIds\":[2,3,4]}")
+        holdAs(2L, "{\"seatIds\":[2,3,4]}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SEAT_NOT_AVAILABLE"));
 
@@ -90,6 +109,43 @@ class SeatHoldControllerTest {
                 .andExpect(jsonPath("$.availableSeats").value(99))
                 .andExpect(jsonPath("$.seats[1].status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.seats[3].status").value("AVAILABLE"));
+    }
+
+    @Test
+    @DisplayName("같은 사용자가 다시 선점하면 기존 선점은 취소되고, 잡고 있던 좌석도 다시 고를 수 있다")
+    void hold_againReleasesPrevious() throws Exception {
+        String first = holdAs(1L, "{\"seatIds\":[1,2]}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long firstId = JsonPath.parse(first).read("$.reservationId", Long.class);
+
+        // 좌석 2는 방금까지 내가 잡고 있던 좌석
+        holdAs(1L, "{\"seatIds\":[2,3]}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.seats[0].seatId").value(2))
+                .andExpect(jsonPath("$.seats[1].seatId").value(3));
+
+        assertThat(reservationStatus(firstId)).isEqualTo("CANCELLED");
+        assertThat(seatStatus(1)).isEqualTo("AVAILABLE");
+        assertThat(seatStatus(2)).isEqualTo("HELD");
+        assertThat(seatStatus(3)).isEqualTo("HELD");
+    }
+
+    @Test
+    @DisplayName("새 선점이 실패하면 기존 선점 취소도 롤백되어 그대로 남는다")
+    void hold_failureKeepsPrevious() throws Exception {
+        String first = holdAs(1L, "{\"seatIds\":[1]}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long firstId = JsonPath.parse(first).read("$.reservationId", Long.class);
+        holdAs(2L, "{\"seatIds\":[5]}").andExpect(status().isCreated());
+
+        // 좌석 5는 다른 사용자가 선점 중 → 실패
+        holdAs(1L, "{\"seatIds\":[4,5]}").andExpect(status().isConflict());
+
+        assertThat(reservationStatus(firstId)).isEqualTo("HELD");
+        assertThat(seatStatus(1)).isEqualTo("HELD");
+        assertThat(seatStatus(4)).isEqualTo("AVAILABLE");
     }
 
     @Test

@@ -68,4 +68,30 @@ public class Seat extends BaseTimeEntity {
         }
         this.status = SeatStatus.HELD;
     }
+
+    /**
+     * 확정: HELD → RESERVED (결제 완료).
+     * 방식 0에서는 같은 좌석에 HELD 예매가 여러 건일 수 있다. 먼저 확정한 예매만 성공하고
+     * 나머지는 좌석이 이미 RESERVED라서 여기서 실패한다 (중복 선점이 결제 단계에서 드러남).
+     */
+    public void reserve() {
+        if (status != SeatStatus.HELD) {
+            throw new BusinessException(ErrorCode.SEAT_NOT_AVAILABLE, "seatId=" + id + ", status=" + status);
+        }
+        this.status = SeatStatus.RESERVED;
+    }
+
+    /**
+     * 반환: HELD → AVAILABLE (취소, 만료). HELD가 아니면 아무것도 하지 않는다.
+     * 예외를 던지지 않는 이유: 방식 0의 중복 선점 상태에서 한 예매가 이미 좌석을 확정(RESERVED)했거나
+     * 반환했을 수 있다. 여기서 실패하면 나머지 예매는 영영 취소/만료되지 못한다.
+     *
+     * WARNING: 방식 0에서는 다른 예매가 다시 선점한 좌석(HELD)을 풀어 버릴 수 있다. 기준선에서 보여야 하는
+     *          이상 현상이며, 제어가 있는 방식에서는 좌석당 HELD 예매가 1건뿐이라 생기지 않는다.
+     */
+    public void release() {
+        if (status == SeatStatus.HELD) {
+            this.status = SeatStatus.AVAILABLE;
+        }
+    }
 }

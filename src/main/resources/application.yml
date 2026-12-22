@@ -24,6 +24,11 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # LAZY 연관 엔티티/컬렉션을 하나씩 조회하지 않고 IN (?, ?, ...)으로 최대 100개씩 묶어 조회 (N+1 완화)
+        default_batch_fetch_size: 100
+        # flush 시 UPDATE를 엔티티 종류와 PK 순서로 정렬해 실행.
+        # 여러 좌석을 바꾸는 트랜잭션들이 항상 같은 순서로 행을 잠가 교착 가능성을 줄인다
+        order_updates: true
 
   redis:
     host: localhost
@@ -38,6 +43,9 @@ ticketing:
     # 동시성 제어 방식: none(제어 없음, 기준선). 이후 pessimistic / optimistic / conditional / redis 추가 예정
     # WARNING: none은 중복 선점이 발생하는 실험용 설정
     strategy: none
+    expiry:
+      enabled: true          # 만료 스케줄러 (테스트 프로필에서는 끔)
+      interval-ms: 30000     # 만료 정리 주기. 최대 이 시간만큼 늦게 좌석이 반환됨
 
 management:
   endpoints:

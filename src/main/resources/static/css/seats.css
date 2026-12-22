@@ -37,7 +37,10 @@
     border-radius: 6px;
 }
 
-.seat-map { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.seat-help { text-align: center; color: var(--muted); font-size: 12px; margin: -12px 0 16px; }
+
+/* 드래그 선택 중 좌석 번호 글자가 선택(파랗게 칠해짐)되지 않도록 */
+.seat-map { display: flex; flex-direction: column; align-items: center; gap: 6px; user-select: none; }
 
 .seat-row { display: flex; align-items: center; gap: 6px; }
 .seat-row .row-label {
@@ -77,6 +80,36 @@
     cursor: not-allowed;
 }
 
+/* 내가 선점 중인 좌석: 다시 고를 수 있으므로 비활성이 아니라 점선 테두리로 구분 */
+.seat.mine { border: 2px dashed var(--text); }
+
+.active-hold {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    font-size: 13px;
+}
+.active-hold.show { display: flex; }
+.active-hold-note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.active-hold-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.button-link {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+}
+.button-link:hover { text-decoration: none; filter: brightness(1.1); }
+.legend-swatch.mine { background: var(--card); border: 2px dashed var(--text); }
+
 .legend {
     display: flex;
     flex-wrap: wrap;
@@ -105,7 +138,7 @@
     border-radius: 10px;
     padding: 14px 16px;
 }
+.selection-info { display: flex; flex-wrap: wrap; gap: 24px; }
 .selection-label { color: var(--muted); font-size: 13px; margin-right: 8px; }
 .selection-action { display: flex; align-items: center; gap: 10px; }
 .selection-note { color: var(--muted); font-size: 12px; }
-#holdBtn:disabled { color: var(--unavailable-bg); cursor: not-allowed; border-color: var(--line); }

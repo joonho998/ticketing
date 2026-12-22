@@ -61,6 +61,11 @@ button {
     cursor: pointer;
 }
 button:hover { border-color: var(--accent); color: var(--accent); }
+/* 주요 동작 버튼 (예매하기, 결제하기) */
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 8px 18px; }
+button.primary:hover { color: #fff; filter: brightness(1.1); }
+button:disabled,
+button.primary:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; filter: none; }
 .cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

@@ -11,7 +11,7 @@
 <header>
     <div class="container">
         <h1><a href="/" class="home-link">Ticketing</a></h1>
-        <span>좌석 배치도</span>
+        <span>좌석 배치도 · <span id="userBadge"></span></span>
     </div>
 </header>
 
@@ -28,23 +28,43 @@
             </div>
         </div>
         <div class="error" id="errorBox"></div>
+
+        <!-- 이 회차에 내가 결제 대기 중인 예매가 있을 때만 표시 -->
+        <div class="active-hold" id="activeHold">
+            <div>
+                <strong>결제 대기 중인 예매가 있습니다</strong>
+                <span id="activeHoldSeats"></span> · 남은 시간 <strong id="activeHoldTime">--:--</strong>
+                <div class="active-hold-note">새로 좌석을 골라 예매하면 기존 선점은 자동으로 취소됩니다. 내가 잡은 좌석(점선)도 다시 고를 수 있습니다.</div>
+            </div>
+            <div class="active-hold-actions">
+                <button type="button" id="activeHoldCancelBtn">선점 취소</button>
+                <a class="button-link" id="activeHoldContinue" href="#">결제 계속</a>
+            </div>
+        </div>
     </section>
 
     <section class="seat-map-section">
         <div class="stage">STAGE</div>
+        <p class="seat-help">좌석을 누르거나, 누른 채로 끌어서 여러 좌석을 한 번에 선택할 수 있습니다. (최대 4석)</p>
         <div class="seat-map" id="seatMap"></div>
         <div class="legend" id="legend"></div>
     </section>
 
     <section class="selection" id="selection">
         <div class="selection-info">
-            <span class="selection-label">선택한 좌석</span>
-            <strong id="selectedSeat">없음</strong>
+            <div>
+                <span class="selection-label">선택한 좌석 <span id="selectedCount">0</span> / 4</span>
+                <strong id="selectedSeats">없음</strong>
+            </div>
+            <div>
+                <span class="selection-label">총액</span>
+                <strong id="selectedTotal">0원</strong>
+            </div>
         </div>
         <div class="selection-action">
-            <!-- 좌석 선점 API는 다음 작업에서 연결 -->
-            <button type="button" id="holdBtn" disabled>선점하기</button>
-            <span class="selection-note">좌석 선점 기능은 다음 작업에서 연결됩니다.</span>
+            <span class="selection-note" id="selectionNote"></span>
+            <button type="button" id="clearBtn">선택 해제</button>
+            <button type="button" id="holdBtn" class="primary" disabled>예매하기</button>
         </div>
     </section>
 </main>
@@ -53,6 +73,7 @@
     좌석 정보 출처: <code id="apiPath">/performances/{id}/seats</code>
 </footer>
 
+<script src="/js/api.js"></script>
 <script src="/js/seats.js"></script>
 </body>
 </html>

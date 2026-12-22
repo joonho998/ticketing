@@ -347,3 +347,76 @@
 **반영 파일**
 - `src/main/resources/static/css/seats.css`
 - `docs/project_report.md`
+
+---
+
+## 2026-12-22 최대 4석 선택(드래그) + 결제 대기 화면 + 확정/취소 + 만료 스케줄러
+
+**요청**
+- 좌석 화면에서 선점 이후 흐름까지 진행, 좌석을 드래그로도 선택
+- 결정: 드래그는 처음 누른 좌석 기준 추가/해제, 사용자 번호는 브라우저별 자동 생성, 터치는 탭으로만 선택
+
+**검토**
+- 확정/취소/만료가 같은 예매를 동시에 처리하는 경우(결제 순간 만료 등): 세 작업 모두 예매 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 HELD 여부를 다시 확인. 먼저 잠근 쪽만 처리되고 나중 쪽은 409(이미 처리됨) 또는 건너뜀
+- 남은 시간은 서버가 `remainingSeconds`로 계산해 내려줌 (브라우저 시계 오차 영향 제거)
+- 다른 사용자의 예매는 403이 아니라 404 (존재 여부 비노출)
+- 만료 스케줄러: 30초 주기(`fixedDelay`), 대상 조회는 기존 인덱스 `(status, expires_at)` 사용, 예매 1건마다 별도 트랜잭션(`TransactionTemplate`). 한 건 실패가 나머지를 막지 않고, 잠금을 오래 쥐지 않음. 테스트 프로필에서는 끄고 서비스를 직접 호출
+- 방식 0의 중복 선점 상태 처리: 확정은 좌석이 HELD일 때만 성공(두 번째 확정은 409로 실패, 중복 선점이 결제 단계에서 드러남). 반환(취소/만료)은 HELD일 때만 AVAILABLE로 바꾸고 예외를 던지지 않음 (그렇지 않으면 남은 예매가 영영 취소/만료되지 못함)
+- Hibernate 설정 추가: `default_batch_fetch_size: 100`(LAZY 연관을 IN으로 묶어 조회), `order_updates: true`(UPDATE를 PK 순으로 실행해 잠금 순서 고정)
+- 선점 API 응답을 예매 조회와 같은 `ReservationResponse`로 통일 (`HoldResponse` 삭제, 사용하던 화면 없음)
+- 화면: 공통 `api.js`(사용자 번호 + fetch 도우미)로 분리. 드래그는 pointer 이벤트로 구현, 마우스 클릭이 click 이벤트에서 두 번 처리되지 않도록 `detail`과 포인터 종류로 구분 (좌석 A에서 누르고 B에서 떼면 click이 부모 요소에서 발생하는 경우를 작성 중 발견해 수정)
+
+**결과**
+- API: `GET /reservations/{id}`, `POST /reservations/{id}/confirm`, `POST /reservations/{id}/cancel` (모두 `X-User-Id` 필요)
+- 화면: 좌석 배치도(클릭/드래그 최대 4석, 총액, 예매하기) → `reservation.html`(카운트다운, 결제하기, 취소, 완료/취소/시간 초과 표시)
+- 테스트 19건 통과 (신규: 예매 API 6건, 만료 2건)
+- 브라우저 동작(드래그, 카운트다운)은 사용자 확인 대기
+- 이전 작업 커밋: `1b4ee95` (V2 마이그레이션 + 선점 API)
+
+**반영 파일**
+- `src/main/java/ticketing/reservation/controller/ReservationController.java` (신규)
+- `src/main/java/ticketing/reservation/service/ReservationService.java`, `ReservationExpiryService.java` (신규)
+- `src/main/java/ticketing/reservation/scheduler/ReservationExpiryScheduler.java` (신규)
+- `src/main/java/ticketing/common/config/SchedulingConfig.java` (신규)
+- `src/main/java/ticketing/reservation/dto/ReservationResponse.java` (신규), `HoldResponse.java` (삭제)
+- `src/main/java/ticketing/reservation/domain/Reservation.java` (확정/취소/만료), `src/main/java/ticketing/seat/domain/Seat.java` (reserve/release)
+- `src/main/java/ticketing/reservation/repository/ReservationRepository.java` (잠금 조회, 만료 대상 조회)
+- `src/main/java/ticketing/reservation/service/SeatHoldService.java`, `src/main/java/ticketing/reservation/controller/SeatHoldController.java` (응답 타입)
+- `src/main/java/ticketing/common/exception/ErrorCode.java`
+- `src/main/resources/application.yml`, `src/test/resources/application-test.yml`
+- `src/main/resources/static/seats.html`, `js/seats.js`, `css/seats.css`, `css/main.css`
+- `src/main/resources/static/reservation.html`, `js/reservation.js`, `css/reservation.css`, `js/api.js` (신규)
+- `src/test/java/ticketing/reservation/controller/ReservationControllerTest.java`, `src/test/java/ticketing/reservation/service/ReservationExpiryServiceTest.java` (신규), `SeatHoldControllerTest.java` (수정)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-22 결제 화면 이탈 시 좌석 묶임 해결 (좌석 다시 선택, 결제 대기 안내, 회차당 선점 1건)
+
+**요청**
+- 결제 화면에서 취소하지 않고 좌석 화면으로 돌아가면 본인도 다른 사람도 5분 동안 그 좌석을 잡을 수 없는 문제
+
+**검토**
+- 문제 3가지: 본인 선점도 남의 선점처럼 회색이라 다시 고를 수 없음 / 결제 의사가 없는 좌석이 만료까지 묶임 / 뒤로 갔다가 다시 예매하면 같은 사용자의 선점이 계속 쌓임 (한 사람이 좌석을 무제한으로 묶을 수 있는 구멍)
+- 대안: (A) 결제 화면 [좌석 다시 선택] (B) 좌석 화면 결제 대기 안내 (C) 회차당 사용자 선점 1건 (D) 화면 이탈 시 자동 취소 → 사용자 결정: A+B+C. D는 새로고침에도 취소되고 모바일에서 요청 누락이 잦아 제외
+- C 구현: 새 선점 트랜잭션 안에서 같은 회차의 기존 HELD 예매를 잠그고(FOR UPDATE) 취소(시간이 지났으면 만료)한 뒤 flush, 그다음 새 좌석 선점. 기존 좌석을 먼저 풀어야 방금까지 잡고 있던 좌석을 다시 고를 수 있음. 새 선점이 실패하면 기존 취소도 함께 롤백
+- reservation에 회차 컬럼이 없어 reservation_seat → seat.performance_id로 조회 (스키마 변경 없음)
+- 결제 대기 예매 조회는 없으면 204. 화면 공통 fetch 도우미에 204 처리 추가
+- 좌석 화면 카운트다운이 0이 될 때: 서버는 남은 초를 내림해서 주므로 화면이 1초 미만 먼저 0이 될 수 있음 → 즉시 재조회하면 서버가 아직 "시간 남음"으로 답해 재조회가 반복될 수 있어 1.5초 뒤 재조회 (작성 중 발견)
+- 기존 테스트 중 같은 사용자로 두 번 선점하던 케이스(409 기대)는 새 규칙에서 성공하므로 다른 사용자로 변경
+
+**결과**
+- API: `GET /performances/{id}/reservations/active` (내 결제 대기 예매, 없으면 204), 선점 시 같은 회차 기존 선점 자동 취소
+- 결제 화면: [좌석 다시 선택] (선점 취소 후 좌석 화면 이동). 결제 대기 중에는 단순 "돌아가기" 링크 숨김
+- 좌석 화면: 결제 대기 안내(좌석, 총액, 남은 시간, [선점 취소], [결제 계속]), 내 선점 좌석은 점선 테두리로 표시하고 다시 선택 가능
+- 테스트 22건 통과 (신규: 재선점 시 기존 취소, 실패 시 기존 유지, 결제 대기 조회)
+- 브라우저 동작은 사용자 확인 대기
+
+**반영 파일**
+- `src/main/java/ticketing/reservation/repository/ReservationRepository.java` (사용자+회차 예매 조회)
+- `src/main/java/ticketing/reservation/service/SeatHoldService.java` (기존 선점 자동 취소)
+- `src/main/java/ticketing/reservation/service/ReservationService.java`, `src/main/java/ticketing/reservation/controller/ReservationController.java` (결제 대기 조회)
+- `src/main/resources/static/seats.html`, `js/seats.js`, `css/seats.css`
+- `src/main/resources/static/reservation.html`, `js/reservation.js`, `css/reservation.css`, `js/api.js`
+- `src/test/java/ticketing/reservation/controller/SeatHoldControllerTest.java`, `ReservationControllerTest.java`, `src/test/java/ticketing/reservation/service/ReservationExpiryServiceTest.java`
+- `docs/project_report.md`
