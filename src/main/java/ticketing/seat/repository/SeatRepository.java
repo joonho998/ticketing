@@ -13,4 +13,11 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
      * performance.id 조건은 FK 컬럼으로 바로 비교하므로 performance 테이블과 조인하지 않는다.
      */
     List<Seat> findByPerformanceIdOrderByIdAsc(Long performanceId);
+
+    /**
+     * 회차에 속한 좌석 중 요청한 id만 조회 (잠금 없음).
+     * → select ... from seat where performance_id = ? and id in (?, ?) order by id asc
+     * 다른 회차의 좌석이나 없는 id는 결과에서 빠지므로, 호출 측에서 건수를 비교해 검증한다.
+     */
+    List<Seat> findByPerformanceIdAndIdInOrderByIdAsc(Long performanceId, List<Long> ids);
 }

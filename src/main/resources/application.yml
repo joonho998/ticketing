@@ -32,6 +32,13 @@ spring:
 server:
   port: 8080
 
+ticketing:
+  hold:
+    ttl: 5m           # 선점(결제 대기) 유지 시간
+    # 동시성 제어 방식: none(제어 없음, 기준선). 이후 pessimistic / optimistic / conditional / redis 추가 예정
+    # WARNING: none은 중복 선점이 발생하는 실험용 설정
+    strategy: none
+
 management:
   endpoints:
     web:

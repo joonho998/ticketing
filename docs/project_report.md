@@ -288,3 +288,62 @@
 **반영 파일**
 - `CLAUDE.md`
 - `docs/project_report.md`
+
+---
+
+## 2026-12-22 V2 마이그레이션 + 1~4석 선점 API (방식 0: 제어 없음)
+
+**요청**
+- 다음 작업 진행 (방식 0 코드는 Claude가 작성, 조건부 UPDATE 방식은 비교 대상에 추가하기로 결정)
+
+**검토**
+- 예매 1건에 좌석 여러 개 → `reservation.seat_id` 제거, `reservation_seat` 추가 (V2, 적용된 V1은 수정 안 함). reservation은 빈 테이블이라 ALTER 즉시 완료. MySQL DDL은 트랜잭션이 아니므로 중간 실패 시 수동 복구 + `flyway repair` 필요 (SQL 주석에 명시)
+- `reservation_seat.seat_id`는 UNIQUE 없음 (취소/만료 후 재선점 허용). MySQL에 부분 인덱스가 없어 "좌석당 진행 중 선점 1건"은 제약으로 강제 불가
+- 예매 상태는 V1 주석과 맞춰 `HELD / CONFIRMED / CANCELLED / EXPIRED` (좌석 상태의 확정은 `RESERVED`)
+- 동시성 제어는 `SeatHoldStrategy` 인터페이스로 분리, `ticketing.hold.strategy` 설정(`@ConditionalOnProperty`)으로 선택. 좌석 id는 중복 없이 오름차순으로 정렬해 전달 (이후 락 방식의 교착 방지)
+- 사용자 식별은 3단계 인증 전까지 `X-User-Id` 헤더 (임의 값 전송 가능, WARNING 주석)
+- **교착 가설 검증**: Reservation/ReservationSeat는 IDENTITY 키라 `save()` 즉시 INSERT되고, reservation_seat INSERT는 FK 검사로 좌석 행에 공유 잠금(S)을 건다. 좌석 UPDATE가 커밋 직전에 나가면 두 트랜잭션이 S 잠금을 쥔 채 서로 배타 잠금(X)을 기다려 교착
+  - `flush()`를 빼고 동시 10건 실행 → 8건이 `Deadlock found when trying to get lock`으로 실패 (가설 확인)
+  - 방식 0은 좌석 UPDATE를 먼저 flush한 뒤 INSERT하도록 구현. 방식 1~4도 같은 규칙을 인터페이스 주석에 명시
+
+**결과**
+- `POST /performances/{performanceId}/holds` (헤더 `X-User-Id`, 본문 `{"seatIds":[...]}`) → 201 `{reservationId, status, totalPrice, expiresAt, seats}`
+- 오류: 좌석 수 0/5개 이상, 중복, 본문/헤더 누락 → 400 `INVALID_REQUEST` / 없는 회차 → 404 `PERFORMANCE_NOT_FOUND` / 회차에 없는 좌석 → 404 `SEAT_NOT_FOUND` / 선점 불가 좌석 포함 → 409 `SEAT_NOT_AVAILABLE` (전부 롤백)
+- 테스트 11건 통과 (신규: 선점 API 6건, 동시성 1건)
+- **기준선 측정**: 좌석 1개에 동시 요청 10건 → 10건 모두 성공, reservation_seat 10행 (중복 선점 재현)
+- 개발 DB(`ticketing`)에는 다음 애플리케이션 기동 시 V2가 적용됨
+- 이전 작업 커밋: `d4eb801` (좌석 배치도 화면, 예매 흐름 설계 확정)
+
+**반영 파일**
+- `src/main/resources/db/migration/V2__reservation_multi_seat.sql` (신규)
+- `src/main/java/ticketing/reservation/domain/Reservation.java`, `ReservationSeat.java`, `ReservationStatus.java` (신규)
+- `src/main/java/ticketing/reservation/repository/ReservationRepository.java` (신규)
+- `src/main/java/ticketing/reservation/strategy/SeatHoldStrategy.java`, `NoControlSeatHoldStrategy.java` (신규)
+- `src/main/java/ticketing/reservation/config/HoldProperties.java` (신규)
+- `src/main/java/ticketing/reservation/dto/HoldRequest.java`, `HoldResponse.java` (신규)
+- `src/main/java/ticketing/reservation/service/SeatHoldService.java` (신규)
+- `src/main/java/ticketing/reservation/controller/SeatHoldController.java` (신규)
+- `src/main/java/ticketing/seat/domain/Seat.java` (`hold()` 추가)
+- `src/main/java/ticketing/seat/repository/SeatRepository.java` (회차+id 목록 조회 추가)
+- `src/main/java/ticketing/common/exception/ErrorCode.java`, `GlobalExceptionHandler.java` (오류 코드, 400 처리 추가)
+- `src/main/resources/application.yml` (`ticketing.hold.*`)
+- `src/test/java/ticketing/reservation/controller/SeatHoldControllerTest.java`, `src/test/java/ticketing/reservation/SeatHoldConcurrencyTest.java`, `src/test/java/ticketing/support/HoldDataCleaner.java` (신규)
+- `docs/project_report.md`
+
+---
+
+## 2026-12-22 선점/예매 좌석 색상 변경
+
+**요청**
+- 좌석 화면에서 선점된 좌석이 색으로 구분되지 않음 → 진한 회색으로 변경
+
+**검토**
+- API는 HELD를 정상 반환했고 화면도 비활성 처리 중이었음. 실제 문제는 옅은 회색(`#e5e7eb`)이 VIP 배경(`#ede9fe`)과 거의 구분되지 않는 것 (새로고침 후 사용자 확인)
+- `--unavailable` 변수를 "예매하기" 버튼 비활성 글자색도 쓰고 있어, 흰색으로 바꾸면 버튼 글자가 사라짐 → 버튼은 `--unavailable-bg`(기존과 같은 `#9ca3af`)를 쓰도록 함께 수정
+
+**결과**
+- 선점/예매 좌석: 배경 `#9ca3af`, 글자 흰색. 범례 색도 같은 변수로 함께 변경
+
+**반영 파일**
+- `src/main/resources/static/css/seats.css`
+- `docs/project_report.md`

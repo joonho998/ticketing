@@ -4,6 +4,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import ticketing.common.domain.BaseTimeEntity;
+import ticketing.common.exception.BusinessException;
+import ticketing.common.exception.ErrorCode;
 import ticketing.concert.domain.Performance;
 
 import javax.persistence.Column;
@@ -52,4 +54,18 @@ public class Seat extends BaseTimeEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private SeatStatus status;
+
+    /**
+     * 선점: AVAILABLE → HELD.
+     * 필드만 바꾸며 UPDATE는 flush/커밋 시점에 나간다 (변경 감지, dirty checking).
+     *
+     * WARNING: 이 검사는 "이 트랜잭션이 읽은 값" 기준이다. 잠금 없이 읽었다면
+     * 다른 트랜잭션이 그 사이에 선점해도 여기서는 AVAILABLE로 보여 통과한다 (방식 0의 중복 선점 원인).
+     */
+    public void hold() {
+        if (status != SeatStatus.AVAILABLE) {
+            throw new BusinessException(ErrorCode.SEAT_NOT_AVAILABLE, "seatId=" + id + ", status=" + status);
+        }
+        this.status = SeatStatus.HELD;
+    }
 }

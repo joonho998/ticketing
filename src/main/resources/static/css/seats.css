@@ -6,8 +6,8 @@
     --r-bg: #dbeafe;
     --s: #059669;
     --s-bg: #d1fae5;
-    --unavailable: #9ca3af;
-    --unavailable-bg: #e5e7eb;
+    --unavailable: #ffffff;      /* 선점/예매된 좌석 글자 */
+    --unavailable-bg: #9ca3af;   /* 선점/예매된 좌석 배경: 옅은 등급 색과 구분되도록 진한 회색 */
 }
 
 .home-link { color: inherit; }
@@ -108,4 +108,4 @@
 .selection-label { color: var(--muted); font-size: 13px; margin-right: 8px; }
 .selection-action { display: flex; align-items: center; gap: 10px; }
 .selection-note { color: var(--muted); font-size: 12px; }
-#holdBtn:disabled { color: var(--unavailable); cursor: not-allowed; border-color: var(--line); }
+#holdBtn:disabled { color: var(--unavailable-bg); cursor: not-allowed; border-color: var(--line); }
